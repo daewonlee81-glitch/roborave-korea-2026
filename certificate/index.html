@@ -120,7 +120,7 @@ input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-ra
     <label>성명</label><input id="qName" placeholder="홍길동">
     <label>학교명 (수상 당시 소속)</label><input id="qSchool" placeholder="예: 하늘빛중 / 하늘빛중학교">
     <button class="btn" onclick="search()">조회하기</button>
-    <p class="note">개인정보 보호를 위해 성명과 학교명이 모두 일치하는 경우에만 조회됩니다. 학교명은 '○○초', '○○초등학교' 모두 입력 가능합니다.<br>
+    <p class="note">개인정보 보호를 위해 성명과 학교명이 모두 일치하는 경우에만 조회됩니다. 학교명은 '○○초', '○○초등학교' 모두 입력 가능합니다.<br>RoboRAVE 대만 오픈 2026 수상자는 입력한 학교명이 증명서와 공문에 그대로 표기되니 정확히 입력해 주세요.<br>
     수상내역이 누락되었거나 정보가 다른 경우 robot-league@naver.com 으로 문의하세요.</p>
     <div id="results"></div>
   </section>
@@ -186,6 +186,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const catKo=d=>d.category+(d.division?' / '+d.division:'');
 const catEn=d=>(d.category_en||d.category)+(d.division_en||d.division?' / '+(d.division_en||d.division):'');
 const dname=(d,l)=>l=='en'?(d.name_en||d.name):(d.name&&d.name_en?d.name+' ('+d.name_en+')':(d.name||d.name_en));
+const sch=d=>d.school||d._school||'';
 const mask=n=>n.length<=2?n[0]+'*':n[0]+'*'.repeat(n.length-2)+n.slice(-1);
 
 async function load(){
@@ -211,7 +212,8 @@ function search(){
   const out=document.getElementById('results');
   if(!n||!sc){out.innerHTML='<p class="bad">성명과 학교명을 모두 입력하세요.</p>';return}
   const hits=DATA.filter(d=>(!ev||d.event===ev)&&(N(d.name)===N(n)||N(d.name_en)===N(n))&&
-    (schoolMatch(d.school,sc)||schoolMatch(d.school_en,sc)||(d.birth&&d.birth===sc)));
+    (schoolMatch(d.school,sc)||schoolMatch(d.school_en,sc)||(d.birth&&d.birth===sc)||(!d.school&&!d.school_en&&!d.birth)));
+  hits.forEach(d=>{if(!d.school&&!d.school_en)d._school=sc});
   if(!hits.length){out.innerHTML='<p class="bad">일치하는 수상내역이 없습니다. 성명·학교명을 다시 확인해 주세요.</p>';return}
   letterHits=hits;
   out.innerHTML=`<p class="ok" style="margin-top:16px">${hits.length}건의 수상내역이 있습니다. <button onclick="openLetter()" style="margin-left:8px;padding:6px 12px;border:1px solid var(--gold);background:#fff;color:var(--gold);border-radius:6px;cursor:pointer;font:inherit;font-size:.85rem;font-weight:700">📄 공문(수상실적 증명) 생성</button></p>`+
@@ -224,7 +226,7 @@ function search(){
 function verify(){
   const no=qNo.value.trim().toUpperCase(),d=DATA.find(x=>x.cert_no.toUpperCase()===no);
   vResult.innerHTML=d?`<div class="row"><div><p class="ok">✔ 정상 발급된 증명서입니다.</p>
-    <small>수상자: ${esc(mask(d.name||d.name_en))} (${esc(d.school)}) · ${esc(d.team)}<br>대회: ${esc(d.event)}<br>
+    <small>수상자: ${esc(mask(d.name||d.name_en))} ${d.school?'('+esc(d.school)+')':''} · ${esc(d.team)}<br>대회: ${esc(d.event)}<br>
     종목: ${esc(catKo(d))}<br>수상: ${esc(d.award)} · ${esc(d.date)}</small></div></div>`
     :'<p class="bad" style="margin-top:14px">✖ 등록되지 않은 발급번호입니다.</p>';
 }
@@ -250,7 +252,7 @@ function render(){
     <table>
       <tr><th>${L.n}</th><td>${esc(dname(d,lang))}</td></tr>
       ${d.birth?`<tr><th>${L.b}</th><td>${fmtDate(d.birth,lang)}</td></tr>`:''}
-      <tr><th>${L.sc}</th><td>${esc(ko?d.school:(d.school_en||d.school))}${d.country?' · '+esc(d.country):''}</td></tr>
+      <tr><th>${L.sc}</th><td>${esc(ko?sch(d):(d.school_en||sch(d)))}${d.country?' · '+esc(d.country):''}</td></tr>
       ${d.team?`<tr><th>${L.tm}</th><td>${esc(d.team)}</td></tr>`:''}
       <tr><th>${L.ev}</th><td>${esc(ko?d.event:(d.event_en||d.event))}</td></tr>
       <tr><th>${L.ct}</th><td>${esc(ko?catKo(d):catEn(d))}</td></tr>
@@ -271,13 +273,14 @@ let letterHits=null;
 const fullSchool=x=>{x=(x||'').trim();if(/(학교|스쿨|홈스쿨)$/.test(x)||/[A-Za-z]$/.test(x))return x;return x.replace(/초$/,'초등학교').replace(/중$/,'중학교').replace(/고$/,'고등학교')};
 const OVERVIEW=[
  [/korea\s*open/i,'- RoboRAVE Korea Open 2026 : 2026년 5월 10일 서울교육대학교 에듀웰 컨벤션홀에서 개최된 로봇경진대회로, 전국 128명의 참가자가 경진대회를 진행하였습니다.'],
+ [/대만|taiwan/i,'- RoboRAVE 대만 오픈 2026 : 2026년 12월 12~13일 대만 타오위안 국립중앙대학교에서 열린 국제 로봇경진대회로, 758명의 참가자가 경쟁하였습니다.'],
  [/오사카|osaka/i,'- RoboRAVE 월드페스티벌 2026 오사카 : 2026년 8월 11~12일 일본 오사카에서 열린 RoboRAVE 월드챔피언십으로, 미국, 일본, 중국, 태국, 멕시코, 대한민국, 슬로바키아, 그리스 등 18개국 700여 명의 선수들이 경쟁하였습니다.'],
 ];
 function ymd(s){const[p,m]=s.split('-');return p+'. '+(+m<10?'0':'')+(+m)+'.'}
 function openLetter(){
   if(!letterHits||!letterHits.length)return;
   const d=letterHits[0];
-  const school=fullSchool(d.school);
+  const school=fullSchool(sch(d));
   if(!document.getElementById('lTo').value) document.getElementById('lTo').value=school?school+'장 귀중':'';
   renderLetter();
   letWrap.classList.remove('hidden');
@@ -285,7 +288,7 @@ function openLetter(){
 function closeLetter(){letWrap.classList.add('hidden')}
 function renderLetter(){
   const hits=letterHits; if(!hits||!hits.length)return;
-  const d=hits[0], nm=dname(d,'ko'), school=fullSchool(d.school);
+  const d=hits[0], nm=dname(d,'ko'), school=fullSchool(sch(d));
   const to=document.getElementById('lTo').value.trim()||school+'장 귀중';
   const ref=document.getElementById('lRef').value.trim();
   const detail=document.getElementById('lDetail').value.trim();
